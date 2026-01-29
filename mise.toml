@@ -1,0 +1,21 @@
+# ============================================
+# mise.toml - Tool Version Management
+# ============================================
+#
+# This file ensures all team members use the same tool versions.
+#
+# Install mise: https://mise.jdx.dev/getting-started.html
+#
+# Usage:
+#   cd aws-account-factory
+#   mise install    # Install pinned versions
+#   mise trust      # Trust this config (first time only)
+#
+# ============================================
+
+[tools]
+# Terraform - Infrastructure as Code
+terraform = "1.14.3"
+
+# AWS CLI - AWS command line interface
+awscli = "2.26.5"
