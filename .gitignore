@@ -1,0 +1,69 @@
+# ===========================
+# Secrets & Credentials
+# ===========================
+.env
+.env.*
+!.env.example
+.env.secrets
+.env.local
+*.secrets
+secrets/
+
+# AWS Credentials
+.aws/
+credentials
+*.pem
+*.key
+
+# ===========================
+# Terraform
+# ===========================
+# Local .terraform directories
+.terraform/
+.terraform.lock.hcl
+
+# Terraform state files (contain sensitive data)
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+
+# Crash log files
+crash.log
+crash.*.log
+
+# Override files (can contain sensitive data)
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Terraform variable files (may contain secrets)
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+
+# Terraform plan files
+*.tfplan
+*.plan
+
+# ===========================
+# IDE & Editors
+# ===========================
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# ===========================
+# Logs
+# ===========================
+*.log
+logs/
+
+# ===========================
+# Backup files
+# ===========================
+*.backup
+*.bak
