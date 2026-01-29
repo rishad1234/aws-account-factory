@@ -1,0 +1,75 @@
+# AWS Account Factory
+
+Create IAM users for training with security policies.
+
+## Prerequisites
+
+- AWS CLI v2
+- Terraform >= 1.0.0
+- jq
+- Access to AWS Management Account
+
+Install with mise:
+```bash
+mise install
+```
+
+## Setup
+
+1. **Configure AWS credentials** for the management account:
+   ```bash
+   aws sso login
+   ```
+   Or simply configure with access keys.
+
+2. **Create `.env` file** with trainee names (one per line):
+   ```bash
+   cp .env.example .env
+   # Edit .env with actual names
+   ```
+
+## Deploy
+
+```bash
+# Initialize Terraform
+./scripts/assume-role.sh 123456789012 OrganizationAccountAccessRole init
+
+# Preview changes
+./scripts/assume-role.sh 123456789012 OrganizationAccountAccessRole plan
+
+# Apply changes
+./scripts/assume-role.sh 123456789012 OrganizationAccountAccessRole apply
+```
+
+## Get Credentials
+
+After deployment, get user passwords:
+```bash
+cd terraform && terraform output -json user_passwords | jq -r 'to_entries[] | "\(.key): \(.value)"'
+```
+
+Console URL: `https://123456789012.signin.aws.amazon.com/console`
+
+## User Onboarding
+
+1. Login with temporary password
+2. Reset password (required)
+3. Set up MFA (required before accessing any services)
+4. Re-login with MFA
+
+## Policies Applied
+
+| Policy | Purpose |
+|--------|---------|
+| PowerUserAccess | Full access except IAM |
+| DenyExpensiveServices | Block SageMaker, Bedrock, RDS, EKS, etc. |
+| DenyExpensiveEC2 | Only t2.*, t3.*, t3a.* instances allowed |
+| EnforceMFA | Must set up MFA to use any service |
+| SelfManage | Manage own password, MFA, access keys |
+| DenyGroupModification | Cannot modify trainee group |
+
+## Cleanup
+
+```bash
+./scripts/assume-role.sh 123456789012 OrganizationAccountAccessRole destroy
+```
