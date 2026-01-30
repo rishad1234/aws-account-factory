@@ -61,12 +61,26 @@ Console URL: `https://123456789012.signin.aws.amazon.com/console`
 
 | Policy | Purpose |
 |--------|---------|
-| PowerUserAccess | Full access except IAM |
+| AdministratorAccess | Full AWS access including IAM |
 | DenyExpensiveServices | Block SageMaker, Bedrock, RDS, EKS, etc. |
 | DenyExpensiveEC2 | Only t2.*, t3.*, t3a.* instances allowed |
+| DenyPrivilegeEscalation | Cannot create users, modify group, or escalate privileges |
 | EnforceMFA | Must set up MFA to use any service |
 | SelfManage | Manage own password, MFA, access keys |
-| DenyGroupModification | Cannot modify trainee group |
+
+## What Trainees Can Do
+
+- Create IAM roles and policies for services (Lambda, EC2, etc.)
+- Use all AWS services (minus blocked expensive ones)
+- Full hands-on learning experience
+
+## What Trainees Cannot Do
+
+- Create new IAM users
+- Modify their own group or attached policies
+- Access billing, account settings, or Organizations
+- Use expensive services (SageMaker, Bedrock, RDS, EKS, etc.)
+- Launch large EC2 instances (only t2/t3/t3a allowed)
 
 ## Cleanup
 

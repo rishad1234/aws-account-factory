@@ -80,10 +80,10 @@ resource "aws_iam_access_key" "users" {
   user = aws_iam_user.users[each.value].name
 }
 
-# Attach PowerUserAccess to group
-resource "aws_iam_group_policy_attachment" "power_user" {
+# Attach AdministratorAccess to group
+resource "aws_iam_group_policy_attachment" "admin" {
   group      = aws_iam_group.trainees.name
-  policy_arn = var.policy_arn
+  policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
 }
 
 # Deny expensive services policy
@@ -291,10 +291,10 @@ resource "aws_iam_group_policy_attachment" "enforce_mfa" {
   policy_arn = aws_iam_policy.enforce_mfa.arn
 }
 
-# Deny users from modifying the group
-resource "aws_iam_policy" "deny_group_modification" {
-  name        = "${local.prefix}-DenyGroupModification"
-  description = "Deny trainees from modifying the trainee group or its policies"
+# Deny privilege escalation - protect group, policies, and prevent creating admin access
+resource "aws_iam_policy" "deny_privilege_escalation" {
+  name        = "${local.prefix}-DenyPrivilegeEscalation"
+  description = "Prevent trainees from escalating privileges or modifying their access controls"
 
   tags = local.tags
 
@@ -302,7 +302,7 @@ resource "aws_iam_policy" "deny_group_modification" {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid    = "DenyGroupModification"
+        Sid    = "DenyModifyOwnGroup"
         Effect = "Deny"
         Action = [
           "iam:AddUserToGroup",
@@ -315,13 +315,81 @@ resource "aws_iam_policy" "deny_group_modification" {
           "iam:DeleteGroupPolicy"
         ]
         Resource = aws_iam_group.trainees.arn
+      },
+      {
+        Sid    = "DenyModifyTrainingPolicies"
+        Effect = "Deny"
+        Action = [
+          "iam:CreatePolicyVersion",
+          "iam:DeletePolicy",
+          "iam:DeletePolicyVersion",
+          "iam:SetDefaultPolicyVersion"
+        ]
+        Resource = [
+          aws_iam_policy.deny_expensive_services.arn,
+          aws_iam_policy.self_manage.arn,
+          aws_iam_policy.enforce_mfa.arn,
+          "arn:aws:iam::*:policy/${local.prefix}-*"
+        ]
+      },
+      {
+        Sid    = "DenyCreateUsers"
+        Effect = "Deny"
+        Action = [
+          "iam:CreateUser",
+          "iam:DeleteUser",
+          "iam:CreateLoginProfile",
+          "iam:DeleteLoginProfile",
+          "iam:UpdateLoginProfile"
+        ]
+        Resource = "*"
+      },
+      {
+        Sid    = "DenyModifyOwnUserPolicies"
+        Effect = "Deny"
+        Action = [
+          "iam:AttachUserPolicy",
+          "iam:DetachUserPolicy",
+          "iam:PutUserPolicy",
+          "iam:DeleteUserPolicy"
+        ]
+        Resource = "arn:aws:iam::*:user/trainee-2026-*"
+      },
+      {
+        Sid    = "DenyPassRoleToAdmin"
+        Effect = "Deny"
+        Action = "iam:PassRole"
+        Resource = "*"
+        Condition = {
+          StringEquals = {
+            "iam:PassedToService" = [
+              "iam.amazonaws.com"
+            ]
+          }
+        }
+      },
+      {
+        Sid    = "DenyOrganizationsAccess"
+        Effect = "Deny"
+        Action = "organizations:*"
+        Resource = "*"
+      },
+      {
+        Sid    = "DenyAccountSettings"
+        Effect = "Deny"
+        Action = [
+          "account:*",
+          "billing:*",
+          "aws-portal:*"
+        ]
+        Resource = "*"
       }
     ]
   })
 }
 
-# Attach deny group modification policy to group
-resource "aws_iam_group_policy_attachment" "deny_group_modification" {
+# Attach deny privilege escalation policy to group
+resource "aws_iam_group_policy_attachment" "deny_privilege_escalation" {
   group      = aws_iam_group.trainees.name
-  policy_arn = aws_iam_policy.deny_group_modification.arn
+  policy_arn = aws_iam_policy.deny_privilege_escalation.arn
 }
