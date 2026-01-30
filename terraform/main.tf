@@ -337,21 +337,30 @@ resource "aws_iam_policy" "deny_privilege_escalation" {
         Effect = "Deny"
         Action = [
           "iam:CreateUser",
-          "iam:DeleteUser",
-          "iam:CreateLoginProfile",
-          "iam:DeleteLoginProfile",
-          "iam:UpdateLoginProfile"
+          "iam:DeleteUser"
         ]
         Resource = "*"
       },
       {
-        Sid    = "DenyModifyOwnUserPolicies"
+        Sid    = "DenyModifyTraineeUsers"
         Effect = "Deny"
         Action = [
           "iam:AttachUserPolicy",
           "iam:DetachUserPolicy",
           "iam:PutUserPolicy",
-          "iam:DeleteUserPolicy"
+          "iam:DeleteUserPolicy",
+          "iam:AddUserToGroup",
+          "iam:RemoveUserFromGroup",
+          "iam:CreateLoginProfile",
+          "iam:DeleteLoginProfile",
+          "iam:UpdateLoginProfile",
+          "iam:CreateAccessKey",
+          "iam:DeleteAccessKey",
+          "iam:UpdateAccessKey",
+          "iam:DeleteUser",
+          "iam:UpdateUser",
+          "iam:TagUser",
+          "iam:UntagUser"
         ]
         Resource = "arn:aws:iam::*:user/trainee-2026-*"
       },

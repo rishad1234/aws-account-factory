@@ -16,13 +16,17 @@
 #   ./scripts/assume-role.sh 123456789012 OrganizationAccountAccessRole apply
 #   ./scripts/assume-role.sh 123456789012 OrganizationAccountAccessRole destroy
 #   ./scripts/assume-role.sh 123456789012 OrganizationAccountAccessRole whoami
+#   ./scripts/assume-role.sh 123456789012 OrganizationAccountAccessRole passwords
+#   ./scripts/assume-role.sh 123456789012 OrganizationAccountAccessRole reset-passwords
 #
 # Commands:
-#   init      - Initialize Terraform
-#   plan      - Preview changes
-#   apply     - Apply changes
-#   destroy   - Destroy resources
-#   whoami    - Show current identity
+#   init             - Initialize Terraform
+#   plan             - Preview changes
+#   apply            - Apply changes
+#   destroy          - Destroy resources
+#   whoami           - Show current identity
+#   passwords        - Show user passwords
+#   reset-passwords  - Reset all user passwords
 #
 # ============================================
 
@@ -40,11 +44,13 @@ if [ $# -lt 2 ]; then
     echo "  role-name     IAM role name to assume (e.g., OrganizationAccountAccessRole)"
     echo ""
     echo "Commands:"
-    echo "  init      Initialize Terraform"
-    echo "  plan      Preview Terraform changes"
-    echo "  apply     Apply Terraform changes"
-    echo "  destroy   Destroy all resources"
-    echo "  whoami    Show current AWS identity"
+    echo "  init             Initialize Terraform"
+    echo "  plan             Preview Terraform changes"
+    echo "  apply            Apply Terraform changes"
+    echo "  destroy          Destroy all resources"
+    echo "  whoami           Show current AWS identity"
+    echo "  passwords        Show user passwords"
+    echo "  reset-passwords  Reset all user passwords"
     echo ""
     echo "Examples:"
     echo "  $0 123456789012 OrganizationAccountAccessRole plan"
@@ -173,7 +179,92 @@ run_terraform() {
     esac
 }
 
-# Main
+show_passwords() {
+    cd "$TERRAFORM_DIR"
+    log_info "User passwords:"
+    echo ""
+    terraform output -json user_passwords | jq -r 'to_entries[] | "\(.key): \(.value)"'
+    echo ""
+    log_info "Console URL: https://${TARGET_ACCOUNT_ID}.signin.aws.amazon.com/console"
+}
+
+reset_passwords() {
+    cd "$TERRAFORM_DIR"
+    log_warn "This will reset ALL user passwords!"
+    echo ""
+    read -p "Are you sure? (yes/no): " confirm
+    if [ "$confirm" != "yes" ]; then
+        log_info "Aborted."
+        exit 0
+    fi
+    
+    log_info "Tainting password resources..."
+    
+    for user in $(terraform output -json created_users | jq -r '.[]'); do
+        terraform taint "random_password.user_passwords[\"$user\"]" 2>/dev/null || true
+        terraform taint "aws_iam_user_login_profile.users[\"$user\"]" 2>/dev/null || true
+    done
+    
+    log_info "Applying new passwords..."
+    terraform apply -auto-approve
+    
+    log_info "Passwords reset successfully!"
+    echo ""
+    show_passwords
+}
+
+reset_mfa() {
+    log_info "Resetting MFA for all users..."
+    
+    for user in $(cd "$TERRAFORM_DIR" && terraform output -json created_users | jq -r '.[]'); do
+        log_info "Resetting MFA for $user..."
+        
+        # List and deactivate MFA devices
+        mfa_devices=$(aws iam list-mfa-devices --user-name "$user" --query 'MFADevices[*].SerialNumber' --output text 2>/dev/null || true)
+        
+        for mfa in $mfa_devices; do
+            if [ -n "$mfa" ]; then
+                log_info "  Deactivating MFA: $mfa"
+                aws iam deactivate-mfa-device --user-name "$user" --serial-number "$mfa" 2>/dev/null || true
+                
+                # Delete virtual MFA device if it exists
+                aws iam delete-virtual-mfa-device --serial-number "$mfa" 2>/dev/null || true
+            fi
+        done
+    done
+    
+    log_info "MFA reset complete!"
+}
+
+reset_all() {
+    log_warn "This will reset ALL user passwords AND MFA devices!"
+    echo ""
+    read -p "Are you sure? (yes/no): " confirm
+    if [ "$confirm" != "yes" ]; then
+        log_info "Aborted."
+        exit 0
+    fi
+    
+    # Reset MFA first
+    reset_mfa
+    
+    # Then reset passwords
+    cd "$TERRAFORM_DIR"
+    log_info "Tainting password resources..."
+    
+    for user in $(terraform output -json created_users | jq -r '.[]'); do
+        terraform taint "random_password.user_passwords[\"$user\"]" 2>/dev/null || true
+        terraform taint "aws_iam_user_login_profile.users[\"$user\"]" 2>/dev/null || true
+    done
+    
+    log_info "Applying new passwords..."
+    terraform apply -auto-approve
+    
+    log_info "All credentials reset successfully!"
+    echo ""
+    show_passwords
+}
+
 main() {
     check_prerequisites
     
@@ -186,10 +277,25 @@ main() {
             assume_role
             aws sts get-caller-identity
             ;;
+        passwords)
+            show_passwords
+            ;;
+        reset-passwords)
+            assume_role
+            reset_passwords
+            ;;
+        reset-mfa)
+            assume_role
+            reset_mfa
+            ;;
+        reset-all)
+            assume_role
+            reset_all
+            ;;
         *)
             log_error "Unknown command: $COMMAND"
             echo ""
-            echo "Valid commands: init, plan, apply, destroy, whoami"
+            echo "Valid commands: init, plan, apply, destroy, whoami, passwords, reset-passwords, reset-mfa, reset-all"
             exit 1
             ;;
     esac

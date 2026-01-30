@@ -45,10 +45,28 @@ mise install
 
 After deployment, get user passwords:
 ```bash
+./scripts/assume-role.sh 123456789012 OrganizationAccountAccessRole passwords
+```
+
+Or manually:
+```bash
 cd terraform && terraform output -json user_passwords | jq -r 'to_entries[] | "\(.key): \(.value)"'
 ```
 
 Console URL: `https://123456789012.signin.aws.amazon.com/console`
+
+## Reset Credentials
+
+```bash
+# Reset passwords only
+./scripts/assume-role.sh 123456789012 OrganizationAccountAccessRole reset-passwords
+
+# Reset MFA only
+./scripts/assume-role.sh 123456789012 OrganizationAccountAccessRole reset-mfa
+
+# Reset both passwords and MFA
+./scripts/assume-role.sh 123456789012 OrganizationAccountAccessRole reset-all
+```
 
 ## User Onboarding
 
@@ -77,7 +95,8 @@ Console URL: `https://123456789012.signin.aws.amazon.com/console`
 ## What Trainees Cannot Do
 
 - Create new IAM users
-- Modify their own group or attached policies
+- Modify any trainee user (policies, groups, access keys, login profiles)
+- Modify the trainee group or its policies
 - Access billing, account settings, or Organizations
 - Use expensive services (SageMaker, Bedrock, RDS, EKS, etc.)
 - Launch large EC2 instances (only t2/t3/t3a allowed)
