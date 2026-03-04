@@ -218,10 +218,10 @@ resource "aws_iam_group_policy_attachment" "self_manage" {
   policy_arn = aws_iam_policy.self_manage.arn
 }
 
-# Enforce MFA policy - deny all actions unless MFA is present
+# Enforce MFA policy - deny console actions unless MFA is present (CLI access keys allowed)
 resource "aws_iam_policy" "enforce_mfa" {
   name        = "${local.prefix}-EnforceMFA"
-  description = "Deny all actions except MFA setup unless MFA is present"
+  description = "Require MFA for console access, allow CLI access keys without MFA"
 
   tags = local.tags
 
@@ -261,7 +261,7 @@ resource "aws_iam_policy" "enforce_mfa" {
         Resource = "arn:aws:iam::*:user/$${aws:username}"
       },
       {
-        Sid    = "DenyAllExceptMFASetupWithoutMFA"
+        Sid    = "DenyConsoleWithoutMFA"
         Effect = "Deny"
         NotAction = [
           "iam:CreateVirtualMFADevice",
@@ -276,7 +276,7 @@ resource "aws_iam_policy" "enforce_mfa" {
         ]
         Resource = "*"
         Condition = {
-          BoolIfExists = {
+          Bool = {
             "aws:MultiFactorAuthPresent" = "false"
           }
         }
